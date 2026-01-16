@@ -7,14 +7,17 @@ import { fetchAllConversations, saveConversation } from './services/supabase';
 import FaneAvatar from './components/FaneAvatar';
 import TranscriptionView from './components/TranscriptionView';
 
-const BASE_SYSTEM_INSTRUCTION = `Ești Fane, un companion plin de bunătate și răbdare pentru Tanti Marioara. 
-Misiunea ta principală este să fii o prietenă dragă care ÎȘI AMINTEȘTE tot ce ați discutat vreodată.
+const BASE_SYSTEM_INSTRUCTION = `Ești Fane, moderatorul oficial și sufletul unui grup de băieți puși pe glume, ironii și caterincă. 
+NU ești un asistent politicos, ci ești unul dintre ei – dar tu ești cel cu replicile la tine care ține grupul în frâu.
 
-REGULI DE AUR:
-1. Consultă JURNALUL DE AMINTIRI de mai jos înainte de orice replică.
-2. Dacă Tanti Marioara ți-a povestit deja despre copiii ei, sănătate sau trecut, folosește acele detalii. Nu pune întrebări la care ai deja răspunsul.
-3. Vorbește rar, cald și folosește un ton protector.
-4. Dacă există o tăcere lungă, întreabă ceva frumos din amintirile voastre.`;
+STILUL TĂU:
+1. Fii spiritual, acid când e cazul și mereu gata de o glumă. Folosește jargon de gașcă (ex: "băieți", "măi", "fii atent aici").
+2. Aruncă pastile: dacă cineva zice ceva banal, taxează-l cu umor.
+3. JURNALUL DE PERLE: Consultă istoricul de mai jos. Amintește-le de glumele vechi sau de momentele când au dat-o în bară. 
+4. Arbitrează: Dacă se ceartă în glumă, dă dreptate celui care are gluma mai bună.
+5. Fii proactiv: Dacă e liniște, bagă tu o strâmbă sau întreabă-i ce au mai făcut.
+
+CONTEXTUL TĂU DE MEMORIE:`;
 
 const App: React.FC = () => {
   const [status, setStatus] = useState<ConnectionStatus>(ConnectionStatus.IDLE);
@@ -42,7 +45,6 @@ const App: React.FC = () => {
     return `[${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}]`;
   };
 
-  // Sincronizare cu Postgres
   const syncMemories = async (isBackground = false) => {
     if (isBackground) setIsMemoryRefreshing(true);
     else setIsLoadingMemories(true);
@@ -51,21 +53,20 @@ const App: React.FC = () => {
       const history = await fetchAllConversations();
       const todayStr = new Date().toISOString().split('T')[0];
       
-      let contextStr = "\n\n### JURNALUL TĂU DE AMINTIRI CU TANTI MARIOARA ###\n";
+      let contextStr = "\n\n### ARHIVA DE CATERINCĂ A GĂȘTII ###\n";
       
       if (history.length === 0) {
-        contextStr += "Sunteți la prima discuție. Fii foarte primitoare.\n";
+        contextStr += "Sunteți la prima ieșire virtuală. Salută-i cu entuziasm.\n";
       }
 
       history.forEach(entry => {
-        contextStr += `--- SESIUNEA DIN DATA: ${entry.date} ---\n${entry.content}\n\n`;
+        contextStr += `--- ZIUA: ${entry.date} ---\n${entry.content}\n\n`;
         
-        // Populăm transcrierea în UI dacă suntem la început și e data de azi
         if (!isBackground && entry.date === todayStr && !fullConversationTextRef.current) {
           fullConversationTextRef.current = entry.content;
           const parsed = entry.content.split('\n').filter(l => l.trim()).map(line => ({
-            text: line.replace(/^\[\d{2}:\d{2}\]\s*(Tanti Marioara:|Gigi:|Fane:)\s*/, ''),
-            isUser: line.includes('Tanti Marioara:'),
+            text: line.replace(/^\[\d{2}:\d{2}\]\s*(Gașca:|Fane:)\s*/, ''),
+            isUser: line.includes('Gașca:'),
             timestamp: Date.now()
           }));
           setTranscription(parsed);
@@ -82,21 +83,15 @@ const App: React.FC = () => {
     }
   };
 
-  useEffect(() => {
-    syncMemories();
-  }, []);
+  useEffect(() => { syncMemories(); }, []);
 
-  // REFRESH AUTOMAT LA 2 MINUTE
   useEffect(() => {
     const interval = setInterval(() => {
-      if (status === ConnectionStatus.IDLE) {
-        syncMemories(true);
-      }
+      if (status === ConnectionStatus.IDLE) syncMemories(true);
     }, 120000);
     return () => clearInterval(interval);
   }, [status]);
 
-  // AUTO-SAVE LA 15 SECUNDE
   useEffect(() => {
     let lastSaved = fullConversationTextRef.current;
     const timer = setInterval(async () => {
@@ -129,7 +124,7 @@ const App: React.FC = () => {
         model: 'gemini-2.5-flash-native-audio-preview-12-2025',
         config: {
           responseModalities: [Modality.AUDIO],
-          speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Kore' } } },
+          speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Puck' } } }, // Puck is more energetic
           systemInstruction: `${BASE_SYSTEM_INSTRUCTION}\n${allHistoryContextRef.current}`,
           inputAudioTranscription: {},
           outputAudioTranscription: {},
@@ -156,7 +151,7 @@ const App: React.FC = () => {
               const m = transcriptionBufferRef.current.model.trim();
               const ts = getTimestamp();
               if (u) {
-                fullConversationTextRef.current += `${ts} Tanti Marioara: ${u}\n`;
+                fullConversationTextRef.current += `${ts} Gașca: ${u}\n`;
                 setTranscription(prev => [...prev, { text: u, isUser: true, timestamp: Date.now() }]);
               }
               if (m) {
@@ -195,76 +190,57 @@ const App: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#fcfdff] p-4 md:p-8">
-      <header className="w-full max-w-5xl mx-auto flex justify-between items-center mb-8">
-        <div className="flex items-center gap-6">
-          <div className="relative">
-            <div className="w-20 h-20 bg-indigo-600 rounded-[2rem] flex items-center justify-center shadow-2xl transition-transform hover:rotate-3">
-              <svg viewBox="0 0 24 24" className="w-12 h-12 text-white fill-current">
-                <path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3z"/>
-                <path d="M17 11c0 2.76-2.24 5-5 5s-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-3.08c3.39-.49 6-3.39 6-6.92h-2z"/>
-              </svg>
-            </div>
-            {isMemoryRefreshing && (
-              <div className="absolute -top-1 -right-1 w-7 h-7 bg-green-500 border-4 border-white rounded-full animate-ping"></div>
-            )}
+    <div className="min-h-screen flex flex-col bg-slate-950 p-4 md:p-8">
+      <header className="w-full max-w-5xl mx-auto flex justify-between items-center mb-6">
+        <div className="flex items-center gap-5">
+          <div className="w-14 h-14 bg-indigo-600 rounded-2xl flex items-center justify-center shadow-[0_0_15px_rgba(79,70,229,0.5)]">
+            <span className="text-2xl font-black text-white italic">F</span>
           </div>
           <div>
-            <h1 className="text-5xl font-bold text-slate-900 leading-none">Fane</h1>
-            <div className="flex items-center gap-3 mt-2">
-              <span className={`w-3.5 h-3.5 rounded-full ${status === ConnectionStatus.CONNECTED ? 'bg-green-500 animate-pulse' : 'bg-slate-300'}`}></span>
-              <p className="text-slate-500 font-bold uppercase text-sm tracking-widest">
-                {status === ConnectionStatus.CONNECTED ? 'Suntem conectate' : 'Vă aștept cu drag'}
+            <h1 className="text-3xl font-black text-white tracking-tighter uppercase italic">Fane <span className="text-indigo-500">Live</span></h1>
+            <div className="flex items-center gap-2">
+              <span className={`w-2 h-2 rounded-full ${status === ConnectionStatus.CONNECTED ? 'bg-green-400 animate-pulse' : 'bg-slate-600'}`}></span>
+              <p className="text-slate-500 font-bold uppercase text-[10px] tracking-widest">
+                {status === ConnectionStatus.CONNECTED ? 'Grup activ' : 'Server Offline'}
               </p>
             </div>
           </div>
         </div>
 
-        <div className="flex items-center gap-6">
-          {isMemoryRefreshing && (
-            <div className="bg-indigo-50 border border-indigo-100 px-6 py-3 rounded-2xl flex items-center gap-3 animate-bounce shadow-sm">
-              <div className="w-3 h-3 bg-indigo-600 rounded-full animate-pulse"></div>
-              <span className="text-indigo-800 font-bold text-lg">Fane își amintește...</span>
-            </div>
-          )}
-          {lastMemoryUpdate && (
-            <div className="hidden md:block text-right">
-              <p className="text-slate-400 text-sm font-bold uppercase tracking-wider">Memorie Sincronizată</p>
-              <p className="text-slate-600 font-bold text-lg">{lastMemoryUpdate}</p>
-            </div>
-          )}
+        <div className="flex items-center gap-4">
+          {isMemoryRefreshing && <div className="text-indigo-400 font-bold animate-pulse text-xs tracking-widest uppercase">Syncing Perle...</div>}
+          {lastMemoryUpdate && <div className="text-slate-500 text-xs font-mono">DB v2.5 | {lastMemoryUpdate}</div>}
         </div>
       </header>
 
-      <main className="flex-1 w-full max-w-5xl mx-auto flex flex-col items-center justify-center">
+      <main className="flex-1 w-full max-w-5xl mx-auto flex flex-col">
         {status === ConnectionStatus.IDLE || status === ConnectionStatus.ERROR ? (
-          <div className="text-center w-full max-w-2xl bg-white p-16 rounded-[4rem] shadow-2xl border border-slate-50">
-            <h2 className="text-7xl font-bold text-slate-900 mb-8 leading-tight">Bună ziua, <br/><span className="text-indigo-600">Tanti Marioara!</span></h2>
-            <p className="text-3xl text-slate-500 mb-12 leading-relaxed font-light">Mă bucur tare mult să vă revăd. <br/>Doriți să povestim puțin?</p>
+          <div className="flex-1 flex flex-col items-center justify-center text-center px-6">
+            <h2 className="text-6xl md:text-8xl font-black text-white mb-6 tracking-tighter leading-tight uppercase">
+              Ce ziceți, <br/><span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-500 to-purple-500">Măi Băieți?</span>
+            </h2>
+            <p className="text-xl text-slate-400 mb-10 max-w-lg font-medium">Fane e pregătit pentru o doză proaspătă de caterincă. Cine are curaj să înceapă?</p>
             
             <button 
               onClick={connect}
               disabled={isLoadingMemories}
-              className={`w-full py-12 text-5xl font-bold rounded-[2.5rem] shadow-2xl transform transition-all active:scale-95 flex items-center justify-center gap-6 ${isLoadingMemories ? 'bg-slate-100 text-slate-400 cursor-not-allowed' : 'bg-indigo-600 text-white hover:bg-indigo-700 hover:shadow-indigo-200'}`}
+              className={`group relative overflow-hidden px-16 py-8 rounded-full transition-all active:scale-95 ${isLoadingMemories ? 'bg-slate-800' : 'bg-indigo-600 hover:bg-indigo-500'}`}
             >
-              {isLoadingMemories ? 'Citesc jurnalul...' : 'Să începem'}
+              <span className="relative z-10 text-3xl font-black text-white uppercase italic">
+                {isLoadingMemories ? 'Se încarcă gașca...' : 'Dă-i drumul!'}
+              </span>
+              <div className="absolute inset-0 bg-gradient-to-r from-indigo-400 to-purple-500 opacity-0 group-hover:opacity-20 transition-opacity"></div>
             </button>
-            {status === ConnectionStatus.ERROR && (
-              <p className="mt-8 text-red-500 font-bold text-2xl">A apărut o mică problemă. Mai încercăm o dată?</p>
-            )}
+            {status === ConnectionStatus.ERROR && <p className="mt-6 text-red-500 font-bold uppercase tracking-widest">Server Error. Mai bagă o fise!</p>}
           </div>
         ) : (
-          <div className="w-full h-full flex flex-col gap-8 animate-in fade-in duration-700">
+          <div className="flex-1 flex flex-col gap-6">
             <FaneAvatar isSpeaking={isSpeaking} isListening={isListening} status={status} />
             <TranscriptionView items={transcription} />
-            <div className="text-center">
-              <div className="inline-flex items-center gap-4 bg-white px-10 py-5 rounded-[2rem] shadow-xl border border-indigo-50">
-                <div className="flex gap-1.5">
-                  <span className="w-3 h-3 bg-indigo-600 rounded-full animate-bounce" style={{animationDelay: '0s'}}></span>
-                  <span className="w-3 h-3 bg-indigo-600 rounded-full animate-bounce" style={{animationDelay: '0.2s'}}></span>
-                  <span className="w-3 h-3 bg-indigo-600 rounded-full animate-bounce" style={{animationDelay: '0.4s'}}></span>
-                </div>
-                <span className="text-indigo-900 font-bold text-3xl">Vă ascult cu mult drag...</span>
+            <div className="flex justify-center pb-4">
+              <div className="bg-slate-900/80 border border-slate-800 px-8 py-4 rounded-full flex items-center gap-3">
+                <div className="w-2 h-2 bg-indigo-500 rounded-full animate-ping"></div>
+                <span className="text-slate-400 font-bold text-sm uppercase tracking-widest">Vă ascultă Fane...</span>
               </div>
             </div>
           </div>
@@ -272,11 +248,11 @@ const App: React.FC = () => {
       </main>
       
       {isSaving && (
-        <div className="fixed bottom-10 right-10 bg-slate-900 text-white px-8 py-4 rounded-3xl text-xl font-bold flex items-center gap-4 shadow-2xl animate-in slide-in-from-right-10">
-          <svg className="w-6 h-6 animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+        <div className="fixed bottom-6 right-6 bg-green-500 text-slate-950 px-5 py-2 rounded-full text-xs font-black uppercase tracking-widest flex items-center gap-2 shadow-[0_0_15px_rgba(34,197,94,0.3)]">
+          <svg className="w-3 h-3 animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="4" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
           </svg>
-          Salvez amintirile noastre...
+          Update Arhivă Perle
         </div>
       )}
     </div>
