@@ -1,6 +1,6 @@
 {
-  "name": "fane",
-  "description": "Un asistent AI empatic și blând, creat special pentru persoanele în vârstă, folosind tehnologia Gemini Live Audio pentru conversații naturale în timp real.",
+  "name": "fane-moderator",
+  "description": "Fane - Moderatorul oficial al găștii tale. Un AI spiritual, gata de caterincă, care își amintește toate glumele și perlele voastre folosind Gemini Live Audio și Postgres.",
   "requestFramePermissions": [
     "microphone"
   ]
